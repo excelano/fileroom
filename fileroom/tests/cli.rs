@@ -33,10 +33,18 @@ fn answering(args: &[&str], cwd: &Path, answer: &str) -> (i32, String, String) {
         .write_all(answer.as_bytes())
         .unwrap();
     let out = child.wait_with_output().unwrap();
+    let text = |bytes: Vec<u8>| {
+        let s = String::from_utf8(bytes).unwrap();
+        if cfg!(windows) {
+            s.replace('\\', "/")
+        } else {
+            s
+        }
+    };
     (
         out.status.code().unwrap(),
-        String::from_utf8(out.stdout).unwrap(),
-        String::from_utf8(out.stderr).unwrap(),
+        text(out.stdout),
+        text(out.stderr),
     )
 }
 
