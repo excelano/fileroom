@@ -132,6 +132,9 @@ pub enum Refusal {
     /// The root requires a verified operator (SPEC §7.1) and this run has
     /// none, so nothing in the root is changed (§9).
     OperatorIdentity,
+    /// An eligible record's file name is not UTF-8, so a plan, which is TOML,
+    /// cannot record where it is.
+    PathNotUtf8(std::path::PathBuf),
 }
 
 impl fmt::Display for Refusal {
@@ -147,6 +150,11 @@ impl fmt::Display for Refusal {
             Self::Unapproved => f.write_str("the plan records no approval"),
             Self::OperatorIdentity => f.write_str(
                 "the root requires a verified operator (settings.toml: operator_identity = \"verified\") and this run has none",
+            ),
+            Self::PathNotUtf8(path) => write!(
+                f,
+                "{}: the name is not UTF-8, so no plan can record it; rename the file and plan again",
+                path.display()
             ),
         }
     }

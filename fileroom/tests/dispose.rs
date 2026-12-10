@@ -607,3 +607,58 @@ fn a_run_cut_off_before_its_first_deletion_is_recovered_with_everything_still_pr
     assert_eq!(c.destroyed, Some(0));
     assert!(plan.records.iter().all(|p| p.path.exists()));
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_plan_refuses_an_eligible_record_whose_name_is_not_utf8_and_names_it() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let root = Root::new(11);
+    let make = |paths: &[PathBuf]| {
+        Plan::make(
+            paths,
+            root.context(),
+            &no_holds,
+            &Mounts::of(&root.settings),
+            Identifier::parse("01927a55-2b1c-7e4d-9f6a-3c4d5e6f7a8b").unwrap(),
+            instant(),
+            "test",
+        )
+    };
+    let (_, considered) = make(&root.paths).unwrap();
+    let rename = |pick: bool| {
+        let from = considered
+            .iter()
+            .find(|c| c.planned == pick && c.evaluation.is_some())
+            .map(|c| c.path.clone())
+            .unwrap();
+        let mut name = b"bad\xff-".to_vec();
+        name.extend_from_slice(from.file_name().unwrap().as_bytes());
+        let to = from.with_file_name(std::ffi::OsStr::from_bytes(&name));
+        std::fs::rename(&from, &to).unwrap();
+        (from, to)
+    };
+
+    let (from, to) = rename(false);
+    let paths: Vec<PathBuf> = root
+        .paths
+        .iter()
+        .map(|p| if *p == from { to.clone() } else { p.clone() })
+        .collect();
+    make(&paths).expect("an ineligible record is left out whatever its name");
+
+    let (from, to) = rename(true);
+    let paths: Vec<PathBuf> = paths
+        .iter()
+        .map(|p| if *p == from { to.clone() } else { p.clone() })
+        .collect();
+    match make(&paths) {
+        Err(Error::Refused(Refusal::PathNotUtf8(path))) => assert_eq!(path, to),
+        other => panic!("{other:?}"),
+    }
+    let message = Error::Refused(Refusal::PathNotUtf8(to)).to_string();
+    assert!(
+        message.contains("bad") && message.contains("rename"),
+        "{message}"
+    );
+}

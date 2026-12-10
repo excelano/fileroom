@@ -84,7 +84,9 @@ impl Plan {
     ///
     /// # Errors
     ///
-    /// Reading a container, or the scope matcher.
+    /// Reading a container, or the scope matcher, and
+    /// [`Refusal::PathNotUtf8`](crate::Refusal::PathNotUtf8) for an eligible
+    /// record whose name the plan could not record.
     pub fn make(
         paths: &[PathBuf],
         context: Context<'_>,
@@ -108,6 +110,9 @@ impl Plan {
                         .as_ref()
                         .is_some_and(|e| e.outcome == Outcome::Eligible);
                     if planned {
+                        if path.to_str().is_none() {
+                            return Err(crate::Refusal::PathNotUtf8(path.clone()).into());
+                        }
                         records.push(planned_record(&mut c, path, mounts)?);
                     }
                     (evaluation, planned)
