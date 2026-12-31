@@ -93,6 +93,8 @@ pub struct Report {
     /// Whether the events the findings earned were withheld because the
     /// root requires a verified operator and the sweep had none (SPEC §9).
     pub events_withheld: bool,
+    /// Where the report was written.
+    pub path: PathBuf,
 }
 
 impl Report {
@@ -241,12 +243,11 @@ impl Report {
         doc.to_string()
     }
 
-    /// The report's file name: its start instant.
-    #[must_use]
-    pub fn file_name(&self) -> String {
+    /// The report's file name without its extension: its start instant.
+    fn stem(&self) -> String {
         let s = &self.started;
         format!(
-            "{:04}{:02}{:02}T{:02}{:02}{:02}Z.toml",
+            "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
             s.date.year, s.date.month, s.date.day, s.hour, s.minute, s.second
         )
     }
@@ -397,17 +398,17 @@ pub fn sweep(
         }
         checked.push(c);
     }
-    let report = Report {
+    let mut report = Report {
         started,
         completed: now(),
         scope: paths.to_vec(),
         checked,
         events_withheld,
+        path: PathBuf::new(),
     };
     let dir = sweep.root.join("fixity");
     std::fs::create_dir_all(&dir)?;
-    let stem = report.file_name();
-    let stem = stem.trim_end_matches(".toml");
+    let stem = report.stem();
     let mut file = None;
     for n in 1..100 {
         let name = if n == 1 {
@@ -415,12 +416,14 @@ pub fn sweep(
         } else {
             format!("{stem}-{n}.toml")
         };
+        let path = dir.join(name);
         match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(dir.join(name))
+            .open(&path)
         {
             Ok(f) => {
+                report.path = path;
                 file = Some(f);
                 break;
             }

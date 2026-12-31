@@ -105,6 +105,22 @@ fn rewrite(
 }
 
 #[test]
+fn two_sweeps_in_one_second_each_name_their_own_report() {
+    let f = Fixture::new();
+    let path = f.place("valid/full", LOGGED);
+    let first = f.sweep(&[]);
+    f.tick.set(0);
+    let second = f.sweep(&[path]);
+    assert_eq!(first.started, second.started);
+    for report in [first, second] {
+        assert_eq!(
+            std::fs::read_to_string(&report.path).unwrap(),
+            report.to_toml()
+        );
+    }
+}
+
+#[test]
 fn a_record_where_its_log_says_gets_no_event_even_from_another_platform() {
     let f = Fixture::new();
     let path = f.place("valid/full", LOGGED);

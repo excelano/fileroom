@@ -792,7 +792,7 @@ fn fixity(root: &Path, actor: String, actor_id: Option<String>, paths: &[PathBuf
         report.moved(),
         report.unreadable(),
         report.not_comparable(),
-        root.join("fixity").join(report.file_name()).display()
+        report.path.display()
     );
     if report.clean() {
         Outcome::Ok
